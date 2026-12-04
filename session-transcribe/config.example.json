@@ -97,9 +97,36 @@
     "Shanghai",
     "Nairobi",
     "Ho Fung",
-    "Randolph Shipping"
+    "Randolph Shipping",
+    "Tutankhamun",
+    "corbelled",
+    "Sneferu",
+    "Carter",
+    "Shub-Niggurath",
+    "pranga"
   ],
   "merge_gap_seconds": 2.0,
   "max_paragraph_seconds": 45,
-  "drop_phrases": []
+  "drop_phrases": [],
+  "corrections": {
+    "_comment": "misheard -> correct; whole words, case-insensitive. Add to this as you spot errors.",
+    "Peniforth": "Penniforth",
+    "Pennyforth": "Penniforth",
+    "Dasher": "Dahshur",
+    "Dashur": "Dahshur",
+    "Dashure": "Dahshur",
+    "corbilled": "corbelled",
+    "Judencommon": "Tutankhamun",
+    "Tutankhamen": "Tutankhamun",
+    "King Tut": "Tutankhamun",
+    "Gavagan": "Gavigan",
+    "Gavin Gan": "Gavigan",
+    "Nyala tho tep": "Nyarlathotep",
+    "Niarlathotep": "Nyarlathotep",
+    "Mukunga Mudari": "Mukunga M'Dari",
+    "Juju House": "Ju-Ju House",
+    "Tefik": "Tewfik",
+    "Toufik": "Tewfik",
+    "Misra House": "Misr House"
+  }
 }

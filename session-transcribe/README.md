@@ -17,8 +17,9 @@ running entirely on your Mac with [whisper.cpp](https://github.com/ggml-org/whis
    - **voice-activity detection (Silero VAD)**: it skips the long silences on each track (most of a player's track is other people talking), but keeps timestamps relative to the start of the recording;
    - **a vocabulary prompt** (`vocabulary` in config.json): proper nouns like *Gavigan* and *Nyarlathotep*, so it spells them right.
 4. Because each track *is* one person, every line is already attributed. No guessing who said what.
-5. All lines are merged by timestamp. Consecutive lines from the same speaker are joined into one paragraph. Common Whisper phantom output ("Thank you.", `[BLANK_AUDIO]`, repeated lines) is filtered out.
-6. The result is one Markdown file with a talk-time table (spotlight balance) and the transcript.
+5. Known mishearings are fixed from the `corrections` list (whole words only, so *Dasher* → *Dahshur* won't touch *Dashboard*).
+6. All lines are merged by timestamp. Consecutive lines from the same speaker are joined into one paragraph. Common Whisper phantom output ("Thank you.", `[BLANK_AUDIO]`, repeated lines) is filtered out.
+7. The result is one Markdown file with a talk-time table (spotlight balance) and the transcript.
 
 ## One-time setup
 
@@ -52,5 +53,5 @@ Options: `--date YYYY-MM-DD` (default: Craig's recorded start time, else today),
 - **Speed:** on an M2, expect roughly 10–25 minutes for a 3–4 hour session. Tracks are mostly silence, and VAD skips it.
 - **Re-runs are cheap:** each track's raw Whisper output is cached in `~/.cache/session-transcribe/<recording>/`. If a run dies partway, re-running skips finished tracks. Delete that folder to force a fresh transcription, e.g. after adding vocabulary.
 - **Unknown speakers** (a guest, a new Discord name) still get transcribed, labelled with their Discord name. The script flags them in the track list.
-- **Misheard names:** add the correct spelling to `vocabulary`, delete the cache folder, and re-run.
+- **Misheard names:** two fixes. Quickest: add `"wrong": "Right"` to `corrections` in config.json and re-run. Corrections are applied after Whisper, so cached tracks don't need re-transcribing. To help Whisper hear it right in the first place, also add the word to `vocabulary`, delete the cache folder, and re-run.
 - **Privacy:** audio and transcripts stay on your Mac. Only what you choose to summarize goes anywhere else.

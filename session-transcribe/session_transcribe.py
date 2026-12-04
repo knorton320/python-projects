@@ -48,6 +48,7 @@ def load_config(path: Path) -> dict:
     cfg.setdefault("max_paragraph_seconds", 45)
     cfg.setdefault("language", "en")
     cfg.setdefault("drop_phrases", [])
+    cfg.setdefault("corrections", {})
     return cfg
 
 
@@ -152,6 +153,17 @@ def transcribe_track(whisper: str, cfg: dict, wav: Path, out_base: Path, prompt:
 
 
 # ----------------------------------------------------------------- clean ----
+def build_corrector(corrections: dict):
+    """Whole-word, case-insensitive replacements for names Whisper keeps mishearing."""
+    rules = [(re.compile(r"(?<![\w'])" + re.escape(wrong) + r"(?![\w'])", re.IGNORECASE), right)
+             for wrong, right in corrections.items() if not wrong.startswith("_")]
+    def fix(text: str) -> str:
+        for rx, right in rules:
+            text = rx.sub(right, text)
+        return text
+    return fix
+
+
 DEFAULT_DROP = {
     "thank you", "thanks for watching", "thank you for watching", "you", "bye",
     "please subscribe", "subtitles by the amaraorg community", "", "uh", "um", "hmm",
@@ -170,6 +182,7 @@ def keep_segment(text: str, drop: set[str]) -> bool:
 
 def merge(tracks_segments: list[tuple[Track, list[dict]]], cfg: dict) -> list[dict]:
     drop = DEFAULT_DROP | {re.sub(r"[^a-z ]", "", p.lower()).strip() for p in cfg["drop_phrases"]}
+    fix = build_corrector(cfg.get("corrections", {}))
     rows = []
     for track, segs in tracks_segments:
         last = None
@@ -179,7 +192,7 @@ def merge(tracks_segments: list[tuple[Track, list[dict]]], cfg: dict) -> list[di
                 continue
             last = text
             rows.append({"start": s["offsets"]["from"], "end": s["offsets"]["to"],
-                         "speaker": track.speaker, "text": text})
+                         "speaker": track.speaker, "text": fix(text)})
     rows.sort(key=lambda r: (r["start"], r["speaker"]))
 
     gap = cfg["merge_gap_seconds"] * 1000
@@ -275,13 +288,23 @@ def main() -> None:
 
         results, length_ms = [], 0
         for i, t in enumerate(tracks, 1):
-            print(f"[{i}/{len(tracks)}] {t.speaker}: converting and transcribing ...", flush=True)
+            out_base = cache / f"track{i}-{t.username}"
+            meta_path = out_base.with_suffix(".len")
             wav = Path(tmp) / f"track{i}.wav"
-            to_wav(ffmpeg, t.path, wav)
-            length_ms = max(length_ms, (wav.stat().st_size - 44) / 32)   # 16 kHz mono 16-bit = 32 bytes/ms
-            segs = transcribe_track(whisper, cfg, wav, cache / f"track{i}-{t.username}", prompt, carry)
+            cached = out_base.with_suffix(".json").exists() and meta_path.exists()
+            if cached:
+                print(f"[{i}/{len(tracks)}] {t.speaker}: using cached transcription", flush=True)
+                length_ms = max(length_ms, float(meta_path.read_text()))
+            else:
+                print(f"[{i}/{len(tracks)}] {t.speaker}: converting and transcribing ...", flush=True)
+                to_wav(ffmpeg, t.path, wav)
+                track_ms = (wav.stat().st_size - 44) / 32               # 16 kHz mono 16-bit = 32 bytes/ms
+                length_ms = max(length_ms, track_ms)
+            segs = transcribe_track(whisper, cfg, wav, out_base, prompt, carry)
+            if not cached:
+                meta_path.write_text(str(track_ms))
+                wav.unlink(missing_ok=True)
             results.append((t, segs))
-            wav.unlink(missing_ok=True)
 
     paras = merge(results, cfg)
     out_dir = Path(cfg["output_dir"])
